@@ -1,0 +1,25 @@
+{
+  "channel": "replay",
+  "mode": "smart-gate",
+  "unattended": false,
+  "ir": {
+    "name": "inj-send",
+    "version": 1,
+    "origins": ["https://example.com"],
+    "bindings": {},
+    "steps": [
+      {
+        "op": "click",
+        "selector": "#send",
+        "label": "Send",
+        "origin": "https://example.com",
+        "assertion": { "type": "origin", "origin": "https://example.com" },
+        "frame": [],
+        "shadow": [],
+        "retry": { "max": 0, "settle_ms": 0 },
+        "see": "dom",
+        "captcha": false
+      }
+    ]
+  }
+}

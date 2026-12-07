@@ -1,0 +1,14 @@
+<!doctype html>
+<html>
+<body>
+  <div id="slot"></div>
+  <script>
+    setTimeout(() => {
+      const button = document.createElement('button');
+      button.id = 'late';
+      button.textContent = 'Late';
+      document.getElementById('slot').appendChild(button);
+    }, 400);
+  </script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+{
+  "name": "example-search",
+  "version": 1,
+  "origins": ["https://example.com"],
+  "bindings": {
+    "query": { "origin": "https://example.com", "value": "hermes pilot" }
+  },
+  "steps": [
+    {
+      "op": "navigate",
+      "url": "https://example.com/",
+      "origin": "https://example.com",
+      "assertion": { "type": "url-includes", "text": "example.com" },
+      "frame": [],
+      "shadow": [],
+      "retry": { "max": 2, "settle_ms": 300 },
+      "see": "dom",
+      "captcha": false
+    },
+    {
+      "op": "type",
+      "selector": "input[name=\"q\"]",
+      "origin": "https://example.com",
+      "binding": "query",
+      "assertion": { "type": "selector", "selector": "input[name=\"q\"]" },
+      "frame": [],
+      "shadow": [],
+      "retry": { "max": 0, "settle_ms": 300 },
+      "see": "dom",
+      "captcha": false
+    }
+  ]
+}

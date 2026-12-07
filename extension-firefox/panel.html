@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Pilot for Hermes</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<main>
+  <div class="header">
+    <div class="eyebrow">PILOT</div>
+    <h1>Pilot for Hermes</h1>
+    <p class="sub">Replay a skill with no model call while checks pass. Replay asks before detected sensitive steps.</p>
+  </div>
+
+  <section class="panel" id="onboarding">
+    <h2>First run</h2>
+    <ol class="beats">
+      <li id="beat-pair">Pair the local Hermes socket</li>
+      <li id="beat-tab">Attach one tab</li>
+      <li id="beat-sample">Replay the sample skill</li>
+    </ol>
+    <button id="replay-sample" type="button" class="primary-btn">Replay sample skill</button>
+  </section>
+
+  <section class="panel">
+    <div class="head">
+      <h2>Bridge Connection</h2>
+      <span id="connection-pill" class="pill">Not paired</span>
+    </div>
+    <p id="connection" class="status-msg">Connecting to localhost bridge…</p>
+    <div id="manual-pair-box" class="collapsed">
+      <label for="token">Operator Pairing Token</label>
+      <input type="password" id="token" placeholder="Paste the token printed by the bridge" autocomplete="off"/>
+      <button id="connect" type="button">Pair local bridge</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="head">
+      <h2>Active Browser Workspace</h2>
+      <span id="mode" class="pill">Inactive</span>
+    </div>
+    <div class="setting-row">
+      <label for="autonomy-mode">Execution Policy:</label>
+      <select id="autonomy-mode">
+        <option value="full-auto">Full Auto (sensitive replay still confirms)</option>
+        <option value="smart-gate">Smart Gate (Confirm Sends Only)</option>
+        <option value="supervised" selected>Supervised (Confirm Every Click)</option>
+      </select>
+    </div>
+    <div id="tab" class="muted">Active tab is automatically tracked when you run a task.</div>
+    <div class="buttons">
+      <select id="target-tab" aria-label="Target browser tab">
+        <option value="">Active tab (Auto)</option>
+      </select>
+      <button id="refresh-tabs" type="button" class="secondary">Refresh tabs</button>
+    </div>
+    <div class="buttons">
+      <button id="enable">Enable this tab</button>
+      <button id="resume" class="success-btn" hidden>Resume Hermes</button>
+      <button id="stop" class="danger">Stop Hermes</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Hermes Planner</h2>
+    <p id="hermes-status" class="muted">Checking local Hermes gateway…</p>
+    <button id="check-hermes" type="button" class="secondary">Check Hermes connection</button>
+    <label for="goal">What should Hermes do?</label>
+    <textarea id="goal" rows="3" maxlength="1000" placeholder="e.g. Search for 'latest updates' and click the first result"></textarea>
+    <div class="buttons">
+      <button id="run" class="primary-btn">Run task</button>
+      <button id="voice" class="secondary" type="button">Dictate</button>
+    </div>
+    <p class="muted" id="voice-status">Voice dictate optional. Push-to-talk.</p>
+    <p id="task-status" class="highlight-status">Ready for your instruction.</p>
+  </section>
+
+  <section class="panel">
+    <div class="head">
+      <h2>Skill</h2>
+      <span id="skill-pill" class="pill">Draft</span>
+    </div>
+    <p class="muted">Record the armed tab, save SKILL.md plus skill.ir.json, or load a skill file and replay it. Replay does not call a model.</p>
+    <div class="buttons">
+      <button id="record" type="button">Record</button>
+      <button id="save-skill" type="button" class="secondary">Save skill</button>
+    </div>
+    <div class="buttons">
+      <button id="load-skill" type="button" class="secondary">Load skill</button>
+      <button id="replay-skill" type="button" class="primary-btn">Replay</button>
+    </div>
+    <label class="check" for="unattended"><input id="unattended" type="checkbox"> Unattended for this skill</label>
+    <p class="muted">Default off. A compiled skill runs with the panel closed only after you turn this on and it has passed with zero model calls. Sensitive steps still wait for a confirm in this run.</p>
+    <input id="skill-file" type="file" accept="application/json,.json" hidden>
+    <div id="plan-card" class="plan-card">
+      <p class="muted">No skill loaded.</p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Current Action & Approval</h2>
+    <p id="action" class="muted">No work queued.</p>
+    <div id="approval" hidden>
+      <p class="caution">⚠️ Sensitive action detected: Inspect target before approving.</p>
+      <div class="buttons">
+        <button id="approve" class="primary-btn">Approve one action</button>
+        <button id="reject" class="secondary">Reject action</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="captcha-pause" hidden>
+    <h2>Check</h2>
+    <p id="captcha-timeline">Solve the check, then continue.</p>
+    <button id="captcha-continue" type="button">Continue</button>
+  </section>
+
+  <section class="panel" id="pay-sheet" hidden>
+    <h2>Pay</h2>
+    <p id="pay-merchant" class="sheet"></p>
+    <p id="pay-amount" class="sheet"></p>
+    <p id="pay-currency" class="sheet"></p>
+    <button id="pay-confirm" type="button" disabled>Focus tab to pay</button>
+    <p class="muted">Pilot does not click pay. You do. Password and card number stay empty.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Live Activity Log</h2>
+    <pre id="log">Waiting for bridge…</pre>
+  </section>
+
+  <p class="foot">Moving the mouse or typing in the page pauses the run. Submit, send, and delete run only after you approve that step. Pay stays blocked. Password and payment fields are never filled.</p>
+</main>
+<script src="snapshot.js"></script>
+<script src="recovery.js"></script>
+<script src="panel.js"></script>
+<script src="voice.js"></script>
+</body>
+</html>

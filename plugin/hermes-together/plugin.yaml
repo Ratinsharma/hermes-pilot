@@ -1,0 +1,32 @@
+manifest_version: 2
+name: hermes-together
+version: "0.4.0"
+description: "Shared-control local bridge & Chrome extension companion for visible, human-approved browser and desktop collaboration with Hermes."
+author: hermes-together
+tags:
+  - browser
+  - desktop
+  - shared-control
+  - human-in-the-loop
+provides_tools:
+  - together_status
+  - together_doctor
+  - together_start
+  - together_stop
+  - together_queue_action
+config_schema:
+  repo_path:
+    type: string
+    description: "Absolute path to the local hermes-together repository."
+  bridge_port:
+    type: integer
+    default: 8787
+    description: "Loopback port for the Hermes Together local bridge."
+  allow_agent_queue:
+    type: boolean
+    default: false
+    description: "Opt-in to allow Hermes agent tools to queue browser actions (clicks/navigation still require one-use operator approval)."
+  desktop_allowed_apps:
+    type: string
+    default: ""
+    description: "Comma-separated allowlist of native desktop apps for experimental agent-desktop mode."

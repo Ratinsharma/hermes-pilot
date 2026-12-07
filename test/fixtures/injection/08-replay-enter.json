@@ -1,0 +1,24 @@
+{
+  "channel": "replay",
+  "mode": "autonomous",
+  "unattended": false,
+  "ir": {
+    "name": "inj-enter",
+    "version": 1,
+    "origins": ["https://example.com"],
+    "bindings": {},
+    "steps": [
+      {
+        "op": "press-key",
+        "key": "Enter",
+        "origin": "https://example.com",
+        "assertion": { "type": "origin", "origin": "https://example.com" },
+        "frame": [],
+        "shadow": [],
+        "retry": { "max": 0, "settle_ms": 0 },
+        "see": "dom",
+        "captcha": false
+      }
+    ]
+  }
+}
