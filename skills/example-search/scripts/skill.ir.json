@@ -1,16 +1,16 @@
 {
   "name": "example-search",
   "version": 1,
-  "origins": ["https://example.com"],
+  "origins": ["https://www.wikipedia.org"],
   "bindings": {
-    "query": { "origin": "https://example.com", "value": "hermes pilot" }
+    "query": { "origin": "https://www.wikipedia.org", "value": "hermes pilot" }
   },
   "steps": [
     {
       "op": "navigate",
-      "url": "https://example.com/",
-      "origin": "https://example.com",
-      "assertion": { "type": "url-includes", "text": "example.com" },
+      "url": "https://www.wikipedia.org/",
+      "origin": "https://www.wikipedia.org",
+      "assertion": { "type": "url-includes", "text": "wikipedia.org" },
       "frame": [],
       "shadow": [],
       "retry": { "max": 2, "settle_ms": 300 },
@@ -19,10 +19,10 @@
     },
     {
       "op": "type",
-      "selector": "input[name=\"q\"]",
-      "origin": "https://example.com",
+      "selector": "input[name=\"search\"]",
+      "origin": "https://www.wikipedia.org",
       "binding": "query",
-      "assertion": { "type": "selector", "selector": "input[name=\"q\"]" },
+      "assertion": { "type": "selector", "selector": "input[name=\"search\"]" },
       "frame": [],
       "shadow": [],
       "retry": { "max": 0, "settle_ms": 300 },

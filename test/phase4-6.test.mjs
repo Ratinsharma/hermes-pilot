@@ -327,7 +327,7 @@ test('amount mismatch disables pay confirm and an IR step cannot pass the sheet'
 test('unattended is off by default and a compiled skill can finish with the panel closed', async (t) => {
   const { plans, request, close } = await boot();
   t.after(close);
-  await request('operator', '/enable', { tabId: 3, url: 'https://example.com/', autonomy: 'full-auto' });
+  await request('operator', '/enable', { tabId: 3, url: 'https://www.wikipedia.org/', autonomy: 'full-auto' });
   const sample = await request('operator', '/skill/sample');
   assert.equal(sample.status, 200);
   await request('operator', '/skill/load', sample.data.skill);
@@ -344,7 +344,7 @@ test('unattended is off by default and a compiled skill can finish with the pane
   };
   const attended = await request('operator', '/skill/replay', fileFlag);
   assert.equal(attended.data.panelRequired, true);
-  const first = await settle(request, action => evidence('https://example.com/ready', {
+  const first = await settle(request, action => evidence('https://www.wikipedia.org/ready', {
     selectorFound: action.kind === 'type'
   }));
   assert.equal(first.state.data.ok, true);
@@ -358,7 +358,7 @@ test('unattended is off by default and a compiled skill can finish with the pane
   const second = await request('operator', '/skill/replay', sample.data.skill);
   assert.equal(second.status, 200);
   assert.equal(second.data.panelRequired, false);
-  const walked = await settle(request, action => evidence('https://example.com/ready', {
+  const walked = await settle(request, action => evidence('https://www.wikipedia.org/ready', {
     selectorFound: action.kind === 'type'
   }));
   assert.equal(walked.state.data.ok, true);
@@ -390,7 +390,7 @@ test('unattended is off by default and a compiled skill can finish with the pane
   assert.equal((await request('operator', '/poll')).data.action, null);
   assert.equal(plans.count, 0);
 
-  await request('operator', '/enable', { tabId: 3, url: 'https://example.com/', autonomy: 'full-auto' });
+  await request('operator', '/enable', { tabId: 3, url: 'https://www.wikipedia.org/', autonomy: 'full-auto' });
   const healed = await request('operator', '/skill/replay', { ...sample.data.skill, heal: true });
   assert.equal(healed.status, 409);
   assert.equal(healed.data.error, 'HEAL_FORBIDDEN');

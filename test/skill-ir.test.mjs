@@ -22,7 +22,7 @@ test('sample skill file validates and markdown lists its binding', () => {
   const raw = JSON.parse(readFileSync(new URL('../skills/example-search/scripts/skill.ir.json', import.meta.url), 'utf8'));
   const validated = validateSkillIR(raw);
   assert.equal(validated.ok, true);
-  assert.equal(validated.skill.bindings.query.origin, 'https://example.com');
+  assert.equal(validated.skill.bindings.query.origin, 'https://www.wikipedia.org');
   assert.equal(validated.skill.steps[1].binding, 'query');
   assert.equal(validated.skill.steps[1].text, undefined);
   const markdown = readFileSync(new URL('../skills/example-search/SKILL.md', import.meta.url), 'utf8');

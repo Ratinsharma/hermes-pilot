@@ -20,7 +20,7 @@ cd hermes-pilot
 node src/bridge.mjs
 ```
 
-The terminal prints an operator pairing token. Load the extension (`chrome://extensions` or `edge://extensions`, Developer mode, Load unpacked, choose the `extension` folder), open the side panel, paste the token, enable a tab, and click **Replay sample skill**.
+The terminal prints an operator pairing token. Load the extension (`chrome://extensions` or `edge://extensions`, Developer mode, Load unpacked, choose the `extension` folder), open the side panel, paste the token, open https://www.wikipedia.org, enable that tab, click **Replay sample skill**, and approve the step. It types "hermes pilot" into the search box and calls no model.
 
 Full steps, including Firefox and the Hermes settings, are in [docs/install.md](docs/install.md).
 
