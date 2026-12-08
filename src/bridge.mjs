@@ -68,6 +68,13 @@ function redactReviewForAgent(review) {
   return out;
 }
 
+// The word the panel warns about. null means nothing was detected, not that the step is safe.
+function flaggedVerb(item) {
+  const { kind, payload = {} } = item.action;
+  if (kind.startsWith('desktop-')) return 'desktop';
+  return payload.verb || sensitiveVerb({ op: kind, selector: payload.selector, label: item.review?.targetLabel, key: payload.key, href: payload.href });
+}
+
 export class LocalBridge {
   constructor({agentToken=makeSecret(), operatorToken=makeSecret(), now=()=>Date.now(), hermes=null, desktop=null, allowAgentQueue=false, autonomyMode=process.env.HERMES_AUTONOMY_MODE||'supervised'}={}) {
     this.agentToken=agentToken; this.operatorToken=operatorToken;this.allowAgentQueue=allowAgentQueue;
@@ -376,7 +383,8 @@ export class LocalBridge {
       payload,
       status: item.status,
       review,
-      approvalRequired: needsApproval(item.action)
+      approvalRequired: needsApproval(item.action),
+      flagged: flaggedVerb(item)
     };
   }
   async dispatch(item) {

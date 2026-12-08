@@ -76,7 +76,15 @@ function paintRecovery() {
   $('beat-pair').classList.toggle('done', session.paired && session.link === 'up');
   $('beat-tab').classList.toggle('done', session.attached && session.link === 'up');
   $('beat-sample').classList.toggle('done', session.phase === 'replaying');
+  const live = session.paired && session.link === 'up';
+  $('manual-pair-box').hidden = live;
+  $('replay-sample').disabled = !(live && session.attached);
 }
+
+const HERMES_HELP = {
+  HERMES_TOKEN_NOT_CONFIGURED: 'Hermes is not set up. New tasks need it; replaying a skill does not.',
+  PLANNER_PROFILE_HAS_ACTIVE_TOOLS: 'Your Hermes profile has tools turned on. Use a profile with every toolset off.'
+};
 
 function dropLink(reason) {
   if (linkDropNoted) return;
@@ -141,6 +149,7 @@ async function stop(reason = 'user-stop') {
   $('mode').textContent = 'Inactive';
   $('mode').className = 'pill';
   $('approval').hidden = true;
+  $('current').hidden = true;
   pendingId = null;
   pendingFingerprint = null;
   pendingFingerprintFor = null;
@@ -179,7 +188,7 @@ async function checkHermes() {
       ? '✓ Hermes connected; restricted tool-free planner verified.'
       : 'Hermes unavailable';
   } catch (e) {
-    $('hermes-status').textContent = 'Hermes not ready: ' + e.message;
+    $('hermes-status').textContent = HERMES_HELP[e.message] || `Hermes not ready (${e.message}).`;
   }
 }
 
@@ -350,12 +359,21 @@ async function runTask() {
   }
 }
 
+const STEP_NAMES = { navigate: 'Open', 'open-tab': 'Open new tab', click: 'Click', type: 'Type into', 'press-key': 'Press', scroll: 'Scroll' };
+
 function describe(action) {
   const p = action.payload || {};
-  const target = p.selector || p.url || p.key || p.titleMatch || p.direction || 'page';
-  const verb = action.review?.verb ? ` · ${action.review.verb}` : '';
-  const origin = action.review?.origin ? ` @ ${action.review.origin}` : '';
-  return `${action.kind.toUpperCase()}${verb} · ${String(target).slice(0, 120)}${origin}${action.kind === 'type' ? ' · [text]' : ''}`;
+  const target = String(p.selector || p.url || p.key || p.titleMatch || p.direction || 'page').slice(0, 120);
+  const origin = action.review?.origin && !p.url ? ` on ${action.review.origin}` : '';
+  return `${STEP_NAMES[action.kind] || action.kind} ${target}${origin}${action.kind === 'type' ? ' (text hidden)' : ''}`;
+}
+
+function paintApprovalNote(action) {
+  const note = $('approval-note');
+  note.className = action.flagged ? 'caution' : 'note';
+  note.textContent = action.flagged
+    ? `Possible "${action.flagged}" step: it may change or send something. Check the target before approving.`
+    : 'Check the target, then approve.';
 }
 
 function renderPlan(plan) {
@@ -372,10 +390,13 @@ function renderPlan(plan) {
   origins.textContent = `Allowlist: ${(plan.origins || []).join(', ') || 'none'}`;
   root.appendChild(origins);
   if (plan.hash) {
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = 'Technical details';
     const hash = document.createElement('p');
-    hash.className = 'muted';
     hash.textContent = `IR hash: ${plan.hash}`;
-    root.appendChild(hash);
+    details.append(summary, hash);
+    root.appendChild(details);
   }
   for (const step of plan.steps || []) {
     const row = document.createElement('p');
@@ -558,6 +579,7 @@ async function tick() {
       $('mode').textContent = 'Inactive';
       $('mode').className = 'pill';
       $('approval').hidden = true;
+      $('current').hidden = true;
       $('captcha-pause').hidden = true;
       $('pay-sheet').hidden = true;
       $('action').textContent = 'No active session';
@@ -580,6 +602,7 @@ async function tick() {
     const { action } = await api('/poll');
     if (!action) {
       $('action').textContent = 'No work queued';
+      $('current').hidden = true;
       $('approval').hidden = true;
       pendingId = null;
       pendingFingerprint = null;
@@ -590,7 +613,9 @@ async function tick() {
     const fpLabel = (pendingFingerprintFor === action.id && pendingFingerprint)
       ? ` · [${pendingFingerprint.tag}] ${pendingFingerprint.text || '(no text)'}${pendingFingerprint.actionOrigin ? ' -> ' + pendingFingerprint.actionOrigin : ''}`
       : '';
-    $('action').textContent = describe(action) + (action.review?.targetLabel ? ` · ${action.review.targetLabel}` : '') + fpLabel;
+    const label = action.review?.targetLabel;
+    $('current').hidden = false;
+    $('action').textContent = describe(action) + (label && label !== action.payload?.selector ? ` · ${label}` : '') + fpLabel;
     if (action.status === 'approval_required') {
       if (pendingId !== action.id) {
         pendingId = action.id;
@@ -605,6 +630,7 @@ async function tick() {
           });
         }
       }
+      paintApprovalNote(action);
       $('approval').hidden = false;
     } else {
       $('approval').hidden = true;

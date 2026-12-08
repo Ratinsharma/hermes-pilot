@@ -9,24 +9,14 @@
 <body>
 <main>
   <div class="header">
-    <div class="eyebrow">PILOT</div>
     <h1>Pilot for Hermes</h1>
-    <p class="sub">Replay a skill with no model call while checks pass. Replay asks before detected sensitive steps.</p>
+    <p class="sub">Watch each step. Replay calls no model while its checks pass.</p>
+    <p class="note">Community project. Not affiliated with Nous Research.</p>
   </div>
-
-  <section class="panel" id="onboarding">
-    <h2>First run</h2>
-    <ol class="beats">
-      <li id="beat-pair">Pair the local Hermes socket</li>
-      <li id="beat-tab">Attach one tab</li>
-      <li id="beat-sample">Replay the sample skill</li>
-    </ol>
-    <button id="replay-sample" type="button" class="primary-btn">Replay sample skill</button>
-  </section>
 
   <section class="panel">
     <div class="head">
-      <h2>Bridge Connection</h2>
+      <h2>Connect</h2>
       <span id="connection-pill" class="pill">Not paired</span>
     </div>
     <p id="connection" class="status-msg">Connecting to localhost bridge…</p>
@@ -39,11 +29,11 @@
 
   <section class="panel">
     <div class="head">
-      <h2>Active Browser Workspace</h2>
+      <h2>Tab</h2>
       <span id="mode" class="pill">Inactive</span>
     </div>
     <div class="setting-row">
-      <label for="autonomy-mode">Execution Policy:</label>
+      <label for="autonomy-mode">Approvals</label>
       <select id="autonomy-mode">
         <option value="full-auto">Full Auto (sensitive replay still confirms)</option>
         <option value="smart-gate">Smart Gate (Confirm Sends Only)</option>
@@ -64,8 +54,19 @@
     </div>
   </section>
 
+  <section class="panel" id="onboarding">
+    <h2>Try it</h2>
+    <ol class="beats">
+      <li id="beat-pair">Pair the local Hermes socket</li>
+      <li id="beat-tab">Attach one tab</li>
+      <li id="beat-sample">Replay the sample skill</li>
+    </ol>
+    <p class="muted">The sample needs an open tab on wikipedia.org.</p>
+    <button id="replay-sample" type="button" class="primary-btn" disabled>Replay sample skill</button>
+  </section>
+
   <section class="panel">
-    <h2>Hermes Planner</h2>
+    <h2>Ask Hermes</h2>
     <p id="hermes-status" class="muted">Checking local Hermes gateway…</p>
     <button id="check-hermes" type="button" class="secondary">Check Hermes connection</button>
     <label for="goal">What should Hermes do?</label>
@@ -101,23 +102,29 @@
   </section>
 
   <section class="panel">
-    <h2>Current Action & Approval</h2>
-    <p id="action" class="muted">No work queued.</p>
+    <h2>Activity</h2>
+    <pre id="log">Waiting for bridge…</pre>
+  </section>
+
+  <p class="foot">Moving the mouse or typing in the page pauses the run. In replay, detected submit, send, and delete steps wait for your approval. Recognised pay buttons are not clicked. Password and payment fields are never filled.</p>
+
+  <div id="dock">
+  <section class="panel" id="current" hidden>
+    <h2>Current step</h2>
+    <p id="action" class="step">No work queued.</p>
     <div id="approval" hidden>
-      <p class="caution">⚠️ Sensitive action detected: Inspect target before approving.</p>
+      <p id="approval-note" class="note">Check the target, then approve.</p>
       <div class="buttons">
         <button id="approve" class="primary-btn">Approve one action</button>
         <button id="reject" class="secondary">Reject action</button>
       </div>
     </div>
   </section>
-
   <section class="panel" id="captcha-pause" hidden>
     <h2>Check</h2>
     <p id="captcha-timeline">Solve the check, then continue.</p>
     <button id="captcha-continue" type="button">Continue</button>
   </section>
-
   <section class="panel" id="pay-sheet" hidden>
     <h2>Pay</h2>
     <p id="pay-merchant" class="sheet"></p>
@@ -126,13 +133,7 @@
     <button id="pay-confirm" type="button" disabled>Focus tab to pay</button>
     <p class="muted">Pilot does not click pay. You do. Password and card number stay empty.</p>
   </section>
-
-  <section class="panel">
-    <h2>Live Activity Log</h2>
-    <pre id="log">Waiting for bridge…</pre>
-  </section>
-
-  <p class="foot">Moving the mouse or typing in the page pauses the run. In replay, detected submit, send, and delete steps wait for your approval. Recognised pay buttons are not clicked. Password and payment fields are never filled.</p>
+  </div>
 </main>
 <script src="snapshot.js"></script>
 <script src="recovery.js"></script>

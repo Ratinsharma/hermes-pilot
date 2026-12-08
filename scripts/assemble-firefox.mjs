@@ -13,7 +13,7 @@ export const FIREFOX_WORKER_BANNER = "import './firefox-shim.js';\n";
 export const FIREFOX_MANIFEST = {
   manifest_version: 3,
   name: 'Pilot for Hermes',
-  description: 'Pilot for Hermes. Visible browser co-pilot. Beta. Replay asks before detected sensitive steps and calls no model while checks pass.',
+  description: 'Visible browser co-pilot for your Hermes. Beta. Replay asks before detected sensitive steps. Not affiliated with Nous Research.',
   version: '0.9.0',
   icons: {
     16: 'icons/icon-16.png',

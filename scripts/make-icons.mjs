@@ -9,8 +9,8 @@ import { crc32, deflateSync } from 'node:zlib';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-const BLUE = [0x00, 0x00, 0xf2, 0xff];
-const WHITE = [0xff, 0xff, 0xff, 0xff];
+const TEAL = [0x04, 0x1c, 0x1c, 0xff];
+const CREAM = [0xff, 0xe6, 0xcb, 0xff];
 const GLYPH = [
   '1111110',
   '1100011',
@@ -77,7 +77,7 @@ export function renderIcon(size) {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       if (!inRoundRect(x, y, size)) continue;
-      const color = inGlyph(x, y, size) ? WHITE : BLUE;
+      const color = inGlyph(x, y, size) ? CREAM : TEAL;
       const at = (y * size + x) * 4;
       rgba[at] = color[0];
       rgba[at + 1] = color[1];

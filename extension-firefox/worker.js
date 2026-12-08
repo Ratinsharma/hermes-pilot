@@ -480,7 +480,7 @@ function runDOMAction(op, payload, autonomyMode, approved) {
   globalThis.__hermesHud?.moveTo(el, `Pilot for Hermes · ${op.toUpperCase()}`);
 
   if (op === 'highlight') {
-    el.style.outline = '3px solid #0000f2';
+    el.style.outline = '3px solid #ffbd38';
     el.style.outlineOffset = '2px';
     return { outcome: 'succeeded', observation: 'Highlighted element' };
   }

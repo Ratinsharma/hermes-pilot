@@ -14,7 +14,7 @@ Beta browser co-pilot for your local Hermes bridge. Watch each step, approve act
 
 Pilot for Hermes is a visible browser co-pilot for a Hermes bridge you run on this computer. You pair the side panel, enable one tab, and review steps before they run.
 
-This is a beta. Do not use it on accounts you cannot afford to lose.
+This is a beta. Do not use it on accounts you cannot afford to lose. It is a community project, not affiliated with Nous Research.
 
 Replaying a recorded skill makes no model call when checks pass, and replay asks you before steps it detects as submit, send, post or delete. Buttons it recognises as payment are not clicked. Detection relies on page wording and structure (mainly English) and can miss things, so watch the screen. If you choose Full Auto, new (non-replay) tasks run without asking. It uses the model you already configured in Hermes, which may be a cloud model: page text for a task then goes to that model provider. A detected CAPTCHA pauses and hands back to you.
 

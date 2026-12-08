@@ -85,7 +85,7 @@ The panel stores that token in session storage on this browser. It sends the tok
 
 1. **Pair** the local Hermes socket. Paste the operator token. Click **Pair local bridge**.
 2. **Attach one tab.** For the sample skill, open `https://www.wikipedia.org`. For anything else, use a synthetic page. Click **Enable this tab**.
-3. **Replay the sample skill.** Click **Replay sample skill**. The skill loads into Draft. The IR hash stays the same if you load that file again.
+3. **Replay the sample skill.** Click **Replay sample skill**. The skill loads into Draft. The IR hash (under Technical details) stays the same if you load that file again.
 
 Replay does not call a model while checks pass. In replay, a detected sensitive step stays on **Approve one action** in every execution policy, including Full Auto. New tasks in Full Auto do not ask. Recognised pay buttons are not clicked. Password and payment fields are not recorded and are not filled.
 

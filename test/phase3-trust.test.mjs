@@ -183,11 +183,12 @@ test('panel, HUD, install path, and listing stay inside the allowed claims', () 
     assert.equal(/official/i.test(text), false);
   }
   assert.match(panel, /Pilot for Hermes/);
-  assert.match(panel, /#0000f2/);
+  assert.match(panel, /#041c1c/);
+  assert.match(panel, /Not affiliated with Nous Research/);
   assert.match(panel, /Pair the local Hermes socket/);
   assert.match(panel, /Attach one tab/);
   assert.match(panel, /Replay the sample skill/);
-  assert.match(hud, /#0000f2/);
+  assert.match(hud, /#ffbd38/);
   assert.match(hud, /Pilot for Hermes/);
   assert.match(worker, /frameOriginOk\(p\.frameOrigin, liveOrigin, topOrigin, resolved\.frameId, p\.frameAllowlist\)/);
   assert.match(worker, /hermes-abort/);
@@ -201,4 +202,12 @@ test('panel, HUD, install path, and listing stay inside the allowed claims', () 
   assert.match(listing, /human confirm/);
   assert.match(listing, /Payment detection is wording-based and can miss a pay button/);
   assert.equal(/Payment always stops/i.test(listing), false);
+});
+
+test('an approval is flagged only when something sensitive is detected', () => {
+  const bridge = new LocalBridge();
+  const view = (kind, payload, review = {}) => bridge.view({ action: { id: '1', kind, payload }, status: 'approval_required', review });
+  assert.equal(view('navigate', { url: 'https://www.wikipedia.org/' }).flagged, null);
+  assert.equal(view('click', { selector: '#next' }, { targetLabel: 'Send' }).flagged, 'send');
+  assert.equal(view('press-key', { key: 'Enter' }).flagged, 'submit');
 });

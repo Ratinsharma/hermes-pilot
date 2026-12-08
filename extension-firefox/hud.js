@@ -24,7 +24,7 @@ if (!globalThis.__hermesHud) {
       transform: 'translate(-4px, -4px)',
       opacity: '0'
     });
-    cursor.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter:drop-shadow(0 2px 6px rgba(0,0,242,0.65))"><path d="M4 2L20 11L12.5 13.5L10 21L4 2Z" fill="#0000f2" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/></svg>`;
+    cursor.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter:drop-shadow(0 2px 6px rgba(4,28,28,0.65))"><path d="M4 2L20 11L12.5 13.5L10 21L4 2Z" fill="#ffbd38" stroke="#041c1c" stroke-width="2" stroke-linejoin="round"/></svg>`;
 
     ring = document.createElement('div');
     ring.setAttribute('aria-hidden', 'true');
@@ -34,9 +34,9 @@ if (!globalThis.__hermesHud) {
       top: '0px',
       width: '0px',
       height: '0px',
-      border: '2px solid #0000f2',
+      border: '2px solid #ffbd38',
       borderRadius: '6px',
-      boxShadow: '0 0 18px rgba(0, 0, 242, 0.6), inset 0 0 8px rgba(0, 0, 242, 0.2)',
+      boxShadow: '0 0 0 2px #041c1c, 0 0 18px rgba(255, 189, 56, 0.6)',
       pointerEvents: 'none',
       zIndex: '2147483646',
       transition: 'all 90ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease',
@@ -49,8 +49,8 @@ if (!globalThis.__hermesHud) {
       position: 'fixed',
       right: '16px',
       bottom: '16px',
-      background: 'rgba(15, 23, 42, 0.92)',
-      color: '#f8fafc',
+      background: '#041c1c',
+      color: '#ffe6cb',
       padding: '8px 14px',
       borderRadius: '999px',
       fontFamily: 'system-ui, -apple-system, sans-serif',
@@ -60,7 +60,7 @@ if (!globalThis.__hermesHud) {
       alignItems: 'center',
       gap: '10px',
       zIndex: '2147483647',
-      boxShadow: '0 8px 24px rgba(0,0,0,0.28), 0 0 0 1px rgba(0,0,242,0.45)',
+      boxShadow: '0 8px 24px rgba(0,0,0,0.28), 0 0 0 1px rgba(255,189,56,0.6)',
       backdropFilter: 'blur(8px)',
       opacity: '0',
       transition: 'opacity 150ms ease'
