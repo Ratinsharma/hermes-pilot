@@ -39,6 +39,8 @@ function captureHermesPage() {
   }
 
   const all = collectElements(document);
+  // Old tags would let one selector match two elements.
+  for (const el of all) el.removeAttribute?.('data-hermes-ref');
   const scored = [];
   let refCounter = 1;
   const vh = window.innerHeight || 800;

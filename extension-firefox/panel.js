@@ -82,6 +82,12 @@ function paintRecovery() {
 }
 
 const HERMES_HELP = {
+  HERMES_AGENT_NOT_CONFIGURED: 'Agent mode is not set up.',
+  HERMES_AGENT_NEEDS_NODE_22: 'Agent mode needs Node.js 22 or newer.',
+  AGENT_PROFILE_HAS_OTHER_TOOLS: 'The Hermes agent profile has other tools switched on. Leave only the browser toolset.',
+  AGENT_BLOCKED_ON_THIS_PAGE: 'Agent mode will not run on this page.',
+  HERMES_HTTP_401: 'Hermes refused the agent key. Check HERMES_AGENT_TOKEN.',
+  TAB_CHANGED: 'Stopped because the enabled tab changed.',
   HERMES_TOKEN_NOT_CONFIGURED: 'Hermes is not set up. New tasks need it; replaying a skill does not.',
   PLANNER_PROFILE_HAS_ACTIVE_TOOLS: 'Your Hermes profile has tools turned on. Use a profile with every toolset off.'
 };
@@ -303,6 +309,7 @@ async function runTask() {
   const history = [];
 
   try {
+    if ($('agent-mode').checked) return await runAgentTask(goal, run);
     for (let stepNumber = 0; stepNumber < 25; stepNumber++) {
       if (run.cancelled) throw Error('Stopped');
       while (run.paused) {
@@ -351,7 +358,8 @@ async function runTask() {
     }
     $('task-status').textContent = '25-step safety limit reached.';
   } catch (e) {
-    $('task-status').textContent = 'Task paused: ' + e.message;
+    const unexpected = e.message.startsWith('AGENT_UNEXPECTED_TOOL') && 'Stopped: Hermes tried to use a tool outside browser control.';
+    $('task-status').textContent = 'Task paused: ' + (unexpected || HERMES_HELP[e.message] || e.message);
     log('Hermes: ' + e.message);
   } finally {
     if (currentRun === run) currentRun = null;
@@ -359,10 +367,48 @@ async function runTask() {
   }
 }
 
-const STEP_NAMES = { navigate: 'Open', 'open-tab': 'Open new tab', click: 'Click', type: 'Type into', 'press-key': 'Press', scroll: 'Scroll' };
+async function runAgentTask(goal, run) {
+  const status = await api('/status');
+  await api('/agent/start', { tabId: status.tabId, task: goal });
+  chrome.runtime.sendMessage({ type: 'hermes-wake' }).catch(() => {});
+  for (;;) {
+    if (run.cancelled) throw Error('Stopped by user');
+    const state = await api('/agent');
+    if (!state.running) {
+      if (state.error) throw Error(state.error);
+      $('task-status').textContent = state.message || 'Task complete.';
+      log('Hermes: ' + (state.message || 'Task complete.'));
+      return;
+    }
+    // "hermes-wake" also unpauses, so never send it while the person has paused.
+    if (!run.paused && !isPaused) {
+      $('task-status').textContent = `Hermes is working · step ${state.steps}`;
+      chrome.runtime.sendMessage({ type: 'hermes-wake' }).catch(() => {});
+    }
+    await sleep(400);
+  }
+}
+
+async function refreshAgentMode() {
+  try { $('agent-row').hidden = (await api('/agent')).configured !== true; }
+  catch { $('agent-row').hidden = true; }
+}
+
+const STEP_NAMES = { back: 'Go back', observe: 'Read', navigate: 'Open', 'open-tab': 'Open new tab', click: 'Click', type: 'Type into', 'press-key': 'Press', scroll: 'Scroll' };
 
 function describe(action) {
   const p = action.payload || {};
+  if (p.agent) {
+    const name = action.review?.targetLabel || p.selector || '';
+    const left = action.expiresAt ? Math.max(0, Math.ceil((action.expiresAt - Date.now()) / 1000)) : null;
+    const what = action.kind === 'navigate' ? `Open ${p.url}`
+      : action.kind === 'type' ? `Type "${p.text}" into "${name}"`
+        : action.kind === 'press-key' ? `Press ${p.key} in "${name}"`
+          : action.kind === 'click' ? `Click "${name}"`
+            : action.kind === 'back' ? 'Go back one page'
+              : action.kind === 'scroll' ? `Scroll ${p.direction}` : 'Read the page';
+    return `${what} on ${action.review?.origin || ''}${left !== null && action.status === 'approval_required' ? ` · ${left}s left` : ''}`;
+  }
   const target = String(p.selector || p.url || p.key || p.titleMatch || p.direction || 'page').slice(0, 120);
   const origin = action.review?.origin && !p.url ? ` on ${action.review.origin}` : '';
   return `${STEP_NAMES[action.kind] || action.kind} ${target}${origin}${action.kind === 'type' ? ' (text hidden)' : ''}`;
@@ -615,7 +661,7 @@ async function tick() {
       : '';
     const label = action.review?.targetLabel;
     $('current').hidden = false;
-    $('action').textContent = describe(action) + (label && label !== action.payload?.selector ? ` · ${label}` : '') + fpLabel;
+    $('action').textContent = describe(action) + (!action.payload?.agent && label && label !== action.payload?.selector ? ` · ${label}` : '') + fpLabel;
     if (action.status === 'approval_required') {
       if (pendingId !== action.id) {
         pendingId = action.id;
@@ -650,7 +696,8 @@ $('connect').onclick = connect;
 $('target-tab').onchange = () => { chosenTabId = Number($('target-tab').value) || null; };
 $('refresh-tabs').onclick = refreshTabs;
 refreshTabs().catch(() => {});
-$('check-hermes').onclick = checkHermes;
+$('check-hermes').onclick = () => { checkHermes(); refreshAgentMode(); };
+setInterval(refreshAgentMode, 5000);
 $('run').onclick = runTask;
 $('enable').onclick = enable;
 $('stop').onclick = () => stop();

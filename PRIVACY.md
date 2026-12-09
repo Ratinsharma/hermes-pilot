@@ -12,6 +12,8 @@ There is no telemetry. There is no analytics. This project has no remote server 
 
 When you run a new task, the bridge sends a bounded snapshot of the tab you armed (address, title, visible text, control labels) to your own local Hermes. The address is `HERMES_API_URL`. The default is `http://127.0.0.1:8642`. A tool-free profile is `http://127.0.0.1:8642/p/<profile>`. The bridge refuses any Hermes URL that is not loopback.
 
+In agent mode (optional, off unless you set `HERMES_AGENT_URL`), Hermes asks for the enabled tab's address, title, visible text and control labels while it works, and may ask several times in one task. Hermes also keeps that session in its own history. Pilot removes the query part of the page address and hides numbers that look like card numbers.
+
 Replay does not send that snapshot to a model while checks pass.
 
 If the model you configured in Hermes is a cloud model, Hermes sends that page text to the model provider, and it leaves your machine. The provider's own privacy policy applies. Pilot does not add a server and does not receive a copy.

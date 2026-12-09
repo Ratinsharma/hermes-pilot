@@ -73,6 +73,43 @@ Put the key in the shell for this terminal, not in a committed file.
 
 The terminal prints an operator pairing token. Leave that process running. Do not paste the token into a web page. A restart of this process keeps the same token in `.bridge-runtime.json` so the panel can reconnect. No HTTP route returns the token.
 
+## Agent mode (beta, optional)
+
+In agent mode Hermes reads the enabled tab and chooses the steps itself. It is off unless you set it up, and needs Node.js 22 or newer. Tested with Hermes 0.21.4.
+
+Use a separate Hermes profile for it, for example `pilot`. Do not use your everyday profile. In that profile's `config.yaml`:
+
+```yaml
+toolsets: []
+platform_toolsets:
+  api_server: [browser]
+agent:
+  max_turns: 8
+browser:
+  backend: "off"
+  cloud_provider: browserbase   # leave without credentials, so vault, console and vision tools stay hidden
+  use_real_profile: false
+  allow_private_urls: false
+  extension_control:
+    enabled: true
+    developer_mode: false
+mcp_servers: {}
+```
+
+Then set both values before starting the bridge:
+
+```powershell
+$env:HERMES_AGENT_URL='http://127.0.0.1:8642/p/pilot'
+$env:HERMES_AGENT_TOKEN='<that profile API_SERVER_KEY>'
+```
+
+An **Agent mode** box then appears under Ask Hermes.
+
+- Every click, typed text, key press and page change waits for your approval, in every execution policy. Reading and scrolling do not.
+- You have 25 seconds to answer. After that the step is dropped.
+- Hermes stays on the site of the enabled tab. It cannot open another site.
+- Pilot refuses a profile with any other toolset enabled, and stops the run if Hermes reports a tool outside its seven browser tools. That stop happens after the report, so the profile settings above are what keep other tools away.
+
 ## Pairing
 
 1. Open the side panel in Chrome, or the sidebar in Firefox. The wordmark is **Pilot for Hermes**.

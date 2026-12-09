@@ -24,6 +24,10 @@ The terminal prints an operator pairing token. Load the extension (`chrome://ext
 
 Full steps, including Firefox and the Hermes settings, are in [docs/install.md](docs/install.md).
 
+## Agent mode (beta)
+
+Optional and off by default: Hermes drives the one enabled tab, and you approve every click, typed text, key press and page change. It needs Node.js 22+ and a separate Hermes profile. See [docs/install.md](docs/install.md#agent-mode-beta-optional).
+
 ## How it behaves
 
 - The bridge listens on `127.0.0.1` only. Operator and agent tokens are separate. Approvals are one-use.

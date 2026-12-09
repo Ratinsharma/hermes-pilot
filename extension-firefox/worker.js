@@ -611,6 +611,53 @@ async function prepareReplay() {
   return publishLiveScan(api, () => readArmedScan(status.tabId));
 }
 
+// Agent mode: Hermes reads the enabled tab through the same snapshotter the panel uses.
+async function agentPage(tabId) {
+  await chrome.scripting.executeScript({ target: { tabId }, files: ['snapshot.js'] });
+  const read = await chrome.scripting.executeScript({ target: { tabId }, func: () => captureHermesPage() });
+  const page = read?.[0]?.result;
+  if (!page) return null;
+  // Keep the result under the bridge's body limit.
+  return {
+    url: String(page.url).slice(0, 1500), title: String(page.title).slice(0, 180), text: page.text,
+    controls: page.controls.filter(c => c.selector.length <= 200)
+  };
+}
+
+// Last look before acting: the step may have been stopped, cancelled or timed out since it was claimed.
+async function agentStillWanted(action, expiresAt) {
+  try {
+    const live = await api('/status');
+    return live.current?.id === action.id && live.current.cancelled !== true && !(expiresAt <= Date.now());
+  } catch { return false; }
+}
+
+// The person approved a named element on this site. Returns why it must not run, or null.
+async function agentTargetProblem(tabId, payload) {
+  const read = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: (selector, tag, label) => {
+      let found = [];
+      try { found = document.querySelectorAll(selector); } catch { return 'TARGET_CHANGED'; }
+      const el = found[0];
+      if (found.length !== 1 || el.tagName.toLowerCase() !== tag) return 'TARGET_CHANGED';
+      const away = (value) => { try { return new URL(value, location.href).origin !== location.origin; } catch { return true; } };
+      const secret = 'input[type="password"], [autocomplete^="cc-"], [autocomplete="one-time-code"], [autocomplete$="-password"]';
+      const link = el.closest('a[href]');
+      const form = el.form || el.closest('form');
+      if (el.matches(secret) || form?.querySelector(secret)) return 'SECRET_FORM_BLOCKED';
+      const targets = [link?.getAttribute('href'), el.getAttribute('formaction'), form?.getAttribute('action')];
+      if (targets.some(value => value && away(value))) return 'OTHER_SITE_BLOCKED';
+      const now = (el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.innerText || el.getAttribute('title') || el.getAttribute('name') || '')
+        .trim().replace(/\s+/g, ' ').slice(0, 80).trim();
+      return now === label ? null : 'TARGET_CHANGED';
+    },
+    args: [payload.selector, payload.expect.tag, payload.expect.label]
+  });
+  const problem = read?.[0]?.result;
+  return problem === null ? null : problem || 'TARGET_CHANGED';
+}
+
 async function executeAction(action, state) {
   if (workerBusy) return;
   workerBusy = true;
@@ -639,7 +686,11 @@ async function executeAction(action, state) {
 
     try {
       const epoch = abortEpoch;
-      if (action.kind === 'wait') {
+      const expiresAt = claimed.action.expiresAt;
+      if (p.agent === true && (action.kind === 'back' || action.kind === 'navigate')
+        && (epoch !== abortEpoch || backgroundHold || !(await agentStillWanted(action, expiresAt)))) {
+        result = { outcome: 'failed', observation: 'aborted' };
+      } else if (action.kind === 'wait') {
         const rawMs = p.ms;
         let waitMs = 500;
         if (rawMs != null) {
@@ -699,12 +750,25 @@ async function executeAction(action, state) {
         }
         result = { outcome: 'succeeded', observation: `Closed tab ${targetTabId}` };
         if (evidence) result.evidence = evidence;
+      } else if (p.agent === true && (action.kind === 'observe' || action.kind === 'back')) {
+        if (action.kind === 'back') {
+          await chrome.tabs.goBack(targetTabId);
+          await new Promise(r => setTimeout(r, 250));
+          const loaded = await waitForTabLoad(targetTabId);
+          await api('/heartbeat', { tabId: targetTabId, url: loaded?.url || '' });
+          await ensureInjected(targetTabId);
+        }
+        const page = await agentPage(targetTabId);
+        result = page ? { outcome: 'succeeded', observation: 'Page read', page } : { outcome: 'failed', observation: 'PAGE_UNREADABLE' };
       } else if (action.kind === 'navigate') {
         await chrome.tabs.update(targetTabId, { url: p.url });
+        // The old page still reads as loaded for a moment.
+        if (p.agent === true) await new Promise(r => setTimeout(r, 250));
         const loaded = await waitForTabLoad(targetTabId);
         await api('/heartbeat', { tabId: targetTabId, url: loaded?.url || p.url, follow: true });
         await ensureInjected(targetTabId);
         result = { outcome: 'succeeded', observation: `Navigated to ${loaded?.url || p.url}` };
+        if (p.agent === true) result.page = await agentPage(targetTabId);
         const evidence = await evidenceFromTab(targetTabId, p.assertSelector || '');
         if (evidence) result.evidence = evidence;
         else {
@@ -716,7 +780,8 @@ async function executeAction(action, state) {
       } else {
         await ensureInjected(targetTabId);
         const approved = action.status === 'approved';
-        const autonomy = state.autonomy || 'supervised';
+        // Agent steps always run under supervised rules, whatever the panel is set to.
+        const autonomy = p.agent === true ? 'supervised' : (state.autonomy || 'supervised');
         const replayOn = p.replay === true || action.review?.replay === true || claimed.action.review?.replay === true;
         const writesDom = action.kind === 'click' || action.kind === 'type' || action.kind === 'press-key';
         let frameId = 0;
@@ -765,6 +830,12 @@ async function executeAction(action, state) {
             : null;
           if (blocked) result = blocked;
           else {
+            const problem = p.agent === true && p.expect ? await agentTargetProblem(targetTabId, p) : null;
+            if (problem) { result = { outcome: 'failed', reason: problem, observation: problem }; break; }
+            if (p.agent === true && writesDom && !(await agentStillWanted(action, expiresAt))) {
+              result = { outcome: 'failed', observation: 'aborted' };
+              break;
+            }
             const r = await chrome.scripting.executeScript({
               target: { tabId: targetTabId, frameIds: [frameId] },
               func: runDOMAction,
@@ -790,7 +861,10 @@ async function executeAction(action, state) {
       result = { outcome: 'failed', observation: String(e?.message || e).slice(0, 160) };
     }
 
-    try { await api('/result', { id: action.id, ...result }); } catch {}
+    try { await api('/result', { id: action.id, ...result }); } catch {
+      // A rejected report would leave the step "running" forever.
+      try { await api('/result', { id: action.id, outcome: 'failed', observation: 'RESULT_NOT_ACCEPTED' }); } catch {}
+    }
     // Immediately check for next queued action in the batch
     setTimeout(pollOnce, 15);
   } catch {

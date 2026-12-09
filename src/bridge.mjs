@@ -19,6 +19,7 @@ import {
 import { extractSelectorHref, isPayText, sensitiveLinkReason } from '../extension/act-gate.js';
 import { captchaPauseView, detectCaptcha, normalizeScan, parsePageHtml, paySheetFromScan, blocksOnCheckout } from '../extension/page-scan.js';
 import { makeNotification, payloadDigest, sensitiveConfirmed } from './unattended.mjs';
+import { buildSnapshot, COMMAND_DEADLINE_MS, HermesAgent, planCommand, publicUrl } from './hermes-agent.mjs';
 
 const MAX_BODY = 64_000;
 const SAFE_KINDS = new Set(['observe', 'highlight', 'type', 'click', 'press-key', 'scroll', 'navigate', 'open-tab', 'activate-tab', 'close-tab', 'wait']);
@@ -76,7 +77,7 @@ function flaggedVerb(item) {
 }
 
 export class LocalBridge {
-  constructor({agentToken=makeSecret(), operatorToken=makeSecret(), now=()=>Date.now(), hermes=null, desktop=null, allowAgentQueue=false, autonomyMode=process.env.HERMES_AUTONOMY_MODE||'supervised'}={}) {
+  constructor({agentToken=makeSecret(), operatorToken=makeSecret(), now=()=>Date.now(), hermes=null, desktop=null, allowAgentQueue=false, agent=null, agentDeadlineMs=COMMAND_DEADLINE_MS, autonomyMode=process.env.HERMES_AUTONOMY_MODE||'supervised'}={}) {
     this.agentToken=agentToken; this.operatorToken=operatorToken;this.allowAgentQueue=allowAgentQueue;
     this.autonomyMode=autonomyMode;
     this.now=now;
@@ -85,6 +86,10 @@ export class LocalBridge {
     this.tabs=[]; this.lastSnapshot=null;
     this.hermes=hermes || new HermesClient({token:process.env.HERMES_API_TOKEN,baseURL:process.env.HERMES_API_URL||'http://127.0.0.1:8642'});
     this.planning=null;this.desktopExecution=null;
+    this.agent=agent||new HermesAgent({url:process.env.HERMES_AGENT_URL,token:process.env.HERMES_AGENT_TOKEN});
+    this.agentDeadlineMs=agentDeadlineMs;
+    this.agentRun=null;
+    this.agentState={running:false,message:'',error:null,steps:0};
     this.desktop=desktop||new DesktopAdapter({allowedApps:(process.env.DESKTOP_ALLOWED_APPS||'').split(',').map(x=>x.trim()).filter(Boolean)});
     this.recorder=new SkillRecorder();
     this.loadedSkill=null;
@@ -114,6 +119,7 @@ export class LocalBridge {
     this.planArmed=false;
     this.captchaHold=null;
     this.pageScan=null;
+    this.endAgent('STOPPED');
     this.arbiter.stop(source); this.active=null; this.queue=[]; this.current=null;
     for (const item of pending) {
       item.aborted=true;
@@ -134,6 +140,105 @@ export class LocalBridge {
     if(this.planning){this.planning.abort();this.planning=null;}
     if(this.desktopExecution){this.desktopExecution.abort();this.desktopExecution=null;}
     return {ok:true, aborted:true, inFlightMayComplete:false};
+  }
+  endAgent(reason) {
+    const run=this.agentRun;
+    if(!run) return;
+    this.agentRun=null;
+    this.agentState={running:false,message:'',error:reason,steps:run.steps};
+    run.abort.abort(new Error(reason));
+    for(const item of this.queue.filter(x=>x.action.payload?.agent && x!==this.current?.item)) {
+      this.queue=this.queue.filter(x=>x!==item);
+      this.arbiter.approvals.delete(item.approvalToken);
+      settleReplayDecision(item,'stopped');
+      settleReplayReceipt(item);
+    }
+  }
+  startAgent(task) {
+    const run={abort:new AbortController(),tabId:this.active.tabId,origin:this.active.origin,refs:new Map(),lastRef:null,steps:0,busy:false,pending:new Map()};
+    this.agentRun=run;
+    this.agentState={running:true,message:'',error:null,steps:0};
+    const finish=state=>{
+      if(this.agentRun!==run) return;
+      this.endAgent('RUN_OVER');
+      this.agentState={running:false,steps:run.steps,...state};
+    };
+    this.agent.run({task,signal:run.abort.signal,
+      onCommand:params=>this.agentCommand(run,params),
+      onCancel:id=>run.pending.get(id)?.('CANCELLED: Hermes gave up on this step.')
+    }).then(
+      result=>finish({message:result?.message||'',error:null}),
+      e=>finish({message:'',error:String(e?.message||e).slice(0,120)})
+    );
+  }
+  async agentCommand(run, params={}) {
+    const refuse=error=>({ok:false,error});
+    this.expire();
+    if(this.agentRun!==run) return refuse('STOPPED: the person stopped this task.');
+    if(this.active?.mode!=='browser' || this.active.tabId!==run.tabId || this.active.origin!==run.origin) {
+      this.endAgent('TAB_CHANGED');
+      return refuse('TAB_CHANGED: the enabled tab changed. Stop.');
+    }
+    if(run.busy || this.current || this.queue.length) return refuse('BUSY: send one step at a time.');
+    if(run.steps>=30) return refuse('STEP_LIMIT: stop and tell the person.');
+    run.steps+=1;
+    this.agentState={...this.agentState,steps:run.steps};
+    const planned=planCommand(params.action, params.arguments||{}, {origin:run.origin,refs:run.refs,lastRef:run.lastRef});
+    if(planned.error) return refuse(planned.error);
+    const action={id:randomUUID(),target:this.active.target,kind:planned.kind,sensitive:planned.approval,
+      payload:{...planned.payload,tabId:run.tabId,agent:true,frameOrigin:run.origin,frameAllowlist:[run.origin]}};
+    const item={action,status:needsApproval(action)?'approval_required':'queued',approvalToken:null,review:planned.review,
+      expiresAt:this.now()+this.agentDeadlineMs};
+    run.busy=true;
+    return new Promise(resolve=>{
+      let done=false;
+      const answer=reply=>{
+        if(done) return;
+        done=true;
+        clearTimeout(timer);
+        run.pending.delete(params.command_id);
+        run.busy=false;
+        resolve(reply);
+      };
+      // Revoke before answering, so a late click on Approve can never run the step.
+      const giveUp=error=>{
+        item.cancelled=true;
+        if(this.current?.item===item) return answer(refuse('OUTCOME_UNKNOWN: the step may have happened. Stop and tell the person.'));
+        this.queue=this.queue.filter(x=>x!==item);
+        this.arbiter.approvals.delete(item.approvalToken);
+        answer(refuse(error));
+      };
+      const timer=setTimeout(()=>giveUp('APPROVAL_TIMEOUT: the person did not answer in time. Stop and tell them.'),this.agentDeadlineMs);
+      run.pending.set(params.command_id,giveUp);
+      item.resolveDecision=decision=>{ item.decision=decision; };
+      item.resolveReceipt=()=>answer(this.agentReply(run,item,planned));
+      this.queue.push(item);
+    });
+  }
+  agentReply(run, item, planned) {
+    const refuse=error=>({ok:false,error});
+    if(item.decision==='rejected') return refuse('USER_REJECTED: the person declined this step. Stop and tell them.');
+    if(this.agentRun!==run) return refuse('STOPPED: the person stopped this task.');
+    if(item.gateReason==='CAPTCHA_PAUSE') return refuse('CAPTCHA: the person must solve the check. Stop and tell them.');
+    if(item.gateReason==='PAY_BLOCKED') return refuse('PAYMENT_BLOCKED: Pilot never presses pay or buy controls.');
+    if(item.reason==='SECRET_FORM_BLOCKED') return refuse('SECRET_FORM_BLOCKED: this form has a password or card field. Do not retry. Tell the person to do it.');
+    if(item.reason==='OTHER_SITE_BLOCKED') return refuse('OTHER_SITE_BLOCKED: this leads to another site. Do not retry. Tell the person.');
+    if(item.observed!=='succeeded') return refuse(String(item.reason||item.observation||'STEP_FAILED').replace(/https?:\/\/[^\s"'<>]+/gi,publicUrl).slice(0,200));
+    const result={success:true};
+    if(['observe','navigate','back'].includes(item.action.kind)) {
+      let origin='';
+      try { origin=new URL(item.page?.url).origin; } catch { /* no page came back */ }
+      if(origin!==run.origin) return refuse('PAGE_UNREADABLE: Pilot could not read the enabled site.');
+      const page=buildSnapshot(item.page);
+      run.refs=page.refs;
+      run.lastRef=null;
+      Object.assign(result,{url:publicUrl(item.page.url),title:String(item.page.title||'').slice(0,180),snapshot:page.text,element_count:page.refs.size});
+    }
+    if(item.action.kind==='click') { result.clicked=planned.ref; run.lastRef=planned.ref; }
+    if(item.action.kind==='type') { Object.assign(result,{typed:item.action.payload.text,element:planned.ref}); run.lastRef=planned.ref; }
+    if(item.action.kind==='press-key') result.pressed=item.action.payload.key;
+    if(item.action.kind==='scroll') result.scrolled=item.action.payload.direction;
+    return {ok:true,result};
   }
   expire() {
     if (this.active && (this.now()-this.active.heartbeatAt>(this.active.mode==='desktop'?45_000:5_000) || this.arbiter.lease?.expiresAt<=this.now())) this.stop('heartbeat-or-lease-expired');
@@ -217,7 +322,7 @@ export class LocalBridge {
   }
   gateReplayClaim(item, input) {
     const payload = item?.action?.payload || {};
-    if (payload.replay !== true) return null;
+    if (payload.replay !== true && payload.agent !== true) return null;
     const allow = Array.isArray(payload.frameAllowlist) ? payload.frameAllowlist : [];
     if (allow.length) {
       const reported = input && Object.prototype.hasOwnProperty.call(input, 'topOrigin') ? String(input.topOrigin || '') : null;
@@ -384,7 +489,9 @@ export class LocalBridge {
       status: item.status,
       review,
       approvalRequired: needsApproval(item.action),
-      flagged: flaggedVerb(item)
+      flagged: flaggedVerb(item),
+      expiresAt: item.expiresAt,
+      cancelled: item.cancelled
     };
   }
   async dispatch(item) {
@@ -489,9 +596,20 @@ export class LocalBridge {
         try {output=await this.hermes.health();}
         catch(e){code=503;output={error:String(e?.message||e).slice(0,120)};}
       }
+      else if(op && req.method==='GET' && url.pathname==='/v1/agent') {
+        output={configured:this.agent.configured,...this.agentState};
+      }
+      else if(op && req.method==='POST' && url.pathname==='/v1/agent/start') {
+        this.expire();
+        if(!this.agent.configured){code=409;output={error:'HERMES_AGENT_NOT_CONFIGURED'};}
+        else if(!this.active || this.active.mode!=='browser' || this.current || this.queue.length || this.planning || this.agentRun || this.replayTask || this.planArmed) {code=409;output={error:'SESSION_BUSY_OR_NOT_ARMED'};}
+        else if(input.tabId!==this.active.tabId || typeof input.task!=='string'||!input.task.trim()||input.task.length>1000) {code=400;output={error:'BAD_TASK_OR_TAB'};}
+        else if(['127.0.0.1','localhost','[::1]'].includes(new URL(this.active.origin).hostname) && [String(this.server.address()?.port),'8642'].includes(new URL(this.active.origin).port)) {code=403;output={error:'AGENT_BLOCKED_ON_THIS_PAGE'};}
+        else {this.startAgent(input.task.trim());output={ok:true};}
+      }
       else if(op && req.method==='POST' && url.pathname==='/v1/hermes/step') {
         this.expire();
-        if(!this.active || this.active.mode!=='browser' || this.current || this.queue.length || this.planning) {code=409;output={error:'SESSION_BUSY_OR_NOT_ARMED'};}
+        if(!this.active || this.active.mode!=='browser' || this.current || this.queue.length || this.planning || this.agentRun) {code=409;output={error:'SESSION_BUSY_OR_NOT_ARMED'};}
         else if(input.tabId!==this.active.tabId || typeof input.task!=='string'||!input.task.trim()||input.task.length>1000) {code=400;output={error:'BAD_TASK_OR_TAB'};}
         else {
           let snapshot;
@@ -535,7 +653,7 @@ export class LocalBridge {
         }
       }
       else if(op && req.method==='POST' && url.pathname==='/v1/desktop/enable') {
-        if(this.current || this.planning){code=409;output={error:'SESSION_BUSY'};}
+        if(this.current || this.planning || this.agentRun){code=409;output={error:'SESSION_BUSY'};}
         else if(!this.desktop.allowedApps().length){code=403;output={error:'NO_DESKTOP_APPS_ALLOWLISTED'};}
         else if(typeof input.app!=='string'||!this.desktop.allowedApps().includes(input.app)){code=403;output={error:'DESKTOP_APP_NOT_ALLOWLISTED'};}
         else {
@@ -646,7 +764,7 @@ export class LocalBridge {
             this.notifications.push(entry);
           }
           this.stop('origin-not-allowlisted'); code=409; output={error:'ORIGIN_NOT_ALLOWLISTED'};
-        } else if(this.active && this.active.mode==='browser' && input.follow===true && this.autonomyMode!=='supervised' && validTab(input.tabId) && nextOrigin) {
+        } else if(this.active && this.active.mode==='browser' && !this.agentRun && input.follow===true && this.autonomyMode!=='supervised' && validTab(input.tabId) && nextOrigin) {
           if(input.tabId!==this.active.tabId || nextOrigin!==this.active.origin) {
             const originChanged=nextOrigin!==this.active.origin;
             this.pageScan=null;
@@ -667,6 +785,7 @@ export class LocalBridge {
       else if(req.method==='POST' && url.pathname==='/v1/queue' && (op || (role==='agent' && this.allowAgentQueue))) {
         this.expire();
         if(this.replayTask || this.planArmed){code=409;output={error:'REPLAY_IN_PROGRESS'};}
+        else if(this.agentRun){code=409;output={error:'AGENT_IN_PROGRESS'};}
         else {
         const result=this.checkAction(input);
         if(result.error){ code=409;output={error:result.error};}
@@ -678,6 +797,7 @@ export class LocalBridge {
       else if(req.method==='POST' && url.pathname==='/v1/queue-batch' && (op || (role==='agent' && this.allowAgentQueue))) {
         this.expire();
         if(this.replayTask || this.planArmed){code=409;output={error:'REPLAY_IN_PROGRESS'};}
+        else if(this.agentRun){code=409;output={error:'AGENT_IN_PROGRESS'};}
         else if(!Array.isArray(input.actions)||!input.actions.length||input.actions.length>12){code=400;output={error:'INVALID_BATCH'};}
         else if(this.queue.length+input.actions.length>30){code=429;output={error:'QUEUE_FULL'};}
         else {
@@ -779,6 +899,7 @@ export class LocalBridge {
           running.item.reason=typeof input.reason==='string'?input.reason.slice(0,80):null;
           running.item.observation= typeof input.observation==='string'?input.observation.slice(0,2400):null;
           running.item.evidence=sanitizeEvidence(input.evidence);
+          if(running.item.action.payload?.agent && input.page && typeof input.page==='object') running.item.page=input.page;
           running.release();output={ok:true};}
       }
       else if(op && req.method==='GET' && url.pathname==='/v1/skill/sample') {
@@ -814,7 +935,7 @@ export class LocalBridge {
       else if(op && req.method==='POST' && url.pathname==='/v1/skill/replay') {
         const nested=input.skill && typeof input.skill==='object' && Array.isArray(input.skill.steps);
         const raw=nested ? input.skill : input;
-        const started=startSkillReplay(this, raw, { heal: input?.heal === true || raw?.heal === true });
+        const started=this.agentRun ? {error:'AGENT_IN_PROGRESS'} : startSkillReplay(this, raw, { heal: input?.heal === true || raw?.heal === true });
         if(started.error==='INVALID_IR'){code=422;output=started;}
         else if(started.error){code=409;output=started;}
         else output=started;
