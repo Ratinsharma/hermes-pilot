@@ -9,6 +9,7 @@ const PAGE = {
   controls: [
     { selector: '#q', tag: 'input', kind: 'search', label: 'Search products' },
     { selector: '#go', tag: 'button', kind: '', label: 'Search' },
+    { selector: '#acct', tag: 'a', kind: '', label: 'Account', href: `${ORIGIN}/account?session=abc` },
     { selector: '#buy', tag: 'button', kind: '', label: 'Buy now' }
   ]
 };
@@ -31,7 +32,8 @@ test('commands are limited to the enabled site and every change needs approval',
   for (const url of ['http://127.0.0.1:8787/v1/status', 'https://evil.example/', 'file:///etc/passwd', 'javascript:alert(1)', `https://user:pw@shop.example/`, `${ORIGIN}/x?access_token=abc`, `${ORIGIN}/x#access_token=abc`]) {
     assert.ok(planCommand('browser_navigate', { url }, ctx).error, url);
   }
-  assert.match(planCommand('browser_click', { ref: 'e3' }, ctx).error, /PAYMENT_BLOCKED/);
+  assert.equal(planCommand('browser_click', { ref: 'e3' }, ctx).review.href, `${ORIGIN}/account`);
+  assert.match(planCommand('browser_click', { ref: 'e4' }, ctx).error, /PAYMENT_BLOCKED/);
   assert.match(planCommand('browser_click', { ref: 'e99' }, ctx).error, /UNKNOWN_REF/);
   assert.match(planCommand('browser_press', { key: 'Enter' }, ctx).error, /NO_TARGET/);
   assert.equal(planCommand('browser_press', { key: 'enter' }, { ...ctx, lastRef: 'e1' }).payload.selector, '#q');
@@ -79,7 +81,7 @@ test('a read runs at once, a click waits for the person even in full-auto', asyn
   const seen = await h.look();
   assert.equal(seen.ok, true);
   assert.equal(seen.result.url, `${ORIGIN}/`);
-  assert.equal(seen.result.element_count, 3);
+  assert.equal(seen.result.element_count, 4);
   const reply = h.command('browser_click', { ref: 'e2' });
   const { action } = await h.call('/poll');
   assert.equal(action.status, 'approval_required');

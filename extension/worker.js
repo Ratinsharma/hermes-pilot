@@ -619,7 +619,7 @@ async function agentPage(tabId) {
   // Keep the result under the bridge's body limit.
   return {
     url: String(page.url).slice(0, 1500), title: String(page.title).slice(0, 180), text: page.text,
-    controls: page.controls.filter(c => c.selector.length <= 200)
+    controls: page.controls.filter(c => c.selector.length <= 200).map(c => ({ ...c, href: String(c.href || '').slice(0, 500) }))
   };
 }
 

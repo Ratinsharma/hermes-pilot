@@ -29,7 +29,7 @@ export function buildSnapshot(page = {}) {
     if (!selector || selector.length > 450) continue;
     if (classifyField({ type: control.kind, selector, label: control.label }) !== 'plain') continue;
     const ref = `e${refs.size + 1}`;
-    const entry = { selector, tag: clip(control.tag, 20), kind: clip(control.kind, 25), label: clip(control.label, 80) };
+    const entry = { selector, tag: clip(control.tag, 20), kind: clip(control.kind, 25), label: clip(control.label, 80), href: publicUrl(control.href || '') };
     refs.set(ref, entry);
     const role = entry.tag === 'a' ? 'link' : entry.tag === 'input' || entry.tag === 'textarea' ? 'textbox' : entry.kind || entry.tag || 'element';
     lines.push(`- ${role} "${maskCards(entry.label).replace(/"/g, "'")}" [ref=${ref}]`);
@@ -49,7 +49,7 @@ export function planCommand(action, args = {}, { origin, refs, lastRef } = {}) {
     const entry = refs?.get(ref);
     return entry ? { ref, entry } : null;
   };
-  const target = entry => ({ origin, targetLabel: entry.label, targetType: entry.kind || entry.tag });
+  const target = entry => ({ origin, targetLabel: entry.label, targetType: entry.kind || entry.tag, ...(entry.href ? { href: entry.href } : {}) });
   const bind = entry => ({ selector: entry.selector, expect: { tag: entry.tag, label: entry.label } });
   const stale = { error: 'UNKNOWN_REF: take a new browser_snapshot and use a ref from it.' };
   const pay = { error: 'PAYMENT_BLOCKED: Pilot never presses pay or buy controls. Tell the person to do it.' };

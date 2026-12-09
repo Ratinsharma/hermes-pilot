@@ -86,6 +86,8 @@ function captureHermesPage() {
         selector,
         tag,
         kind: type || role || (el.isContentEditable ? 'textbox' : ''),
+        // Where a link goes, so the approval card can show it. Query and fragment dropped.
+        href: (() => { const a = el.closest('a[href]'); if (!a) return ''; try { const u = new URL(a.href); return u.origin + u.pathname; } catch { return ''; } })(),
         label
       }
     });

@@ -390,8 +390,15 @@ async function runAgentTask(goal, run) {
 }
 
 async function refreshAgentMode() {
-  try { $('agent-row').hidden = (await api('/agent')).configured !== true; }
-  catch { $('agent-row').hidden = true; }
+  try {
+    const on = (await api('/agent')).configured === true;
+    $('agent-row').hidden = !on;
+    // Agent mode has its own Hermes profile, so a missing planner is not "Hermes not set up".
+    if (on && $('hermes-status').textContent === HERMES_HELP.HERMES_TOKEN_NOT_CONFIGURED) {
+      $('hermes-status').textContent = 'Agent mode is ready. The step planner is not set up, so tick Agent mode to run tasks.';
+      $('agent-mode').checked = true;
+    }
+  } catch { $('agent-row').hidden = true; }
 }
 
 const STEP_NAMES = { back: 'Go back', observe: 'Read', navigate: 'Open', 'open-tab': 'Open new tab', click: 'Click', type: 'Type into', 'press-key': 'Press', scroll: 'Scroll' };
@@ -404,7 +411,7 @@ function describe(action) {
     const what = action.kind === 'navigate' ? `Open ${p.url}`
       : action.kind === 'type' ? `Type "${p.text}" into "${name}"`
         : action.kind === 'press-key' ? `Press ${p.key} in "${name}"`
-          : action.kind === 'click' ? `Click "${name}"`
+          : action.kind === 'click' ? `Click "${name}"${action.review?.href ? ` (goes to ${action.review.href})` : ''}`
             : action.kind === 'back' ? 'Go back one page'
               : action.kind === 'scroll' ? `Scroll ${p.direction}` : 'Read the page';
     return `${what} on ${action.review?.origin || ''}${left !== null && action.status === 'approval_required' ? ` · ${left}s left` : ''}`;
@@ -696,7 +703,8 @@ $('connect').onclick = connect;
 $('target-tab').onchange = () => { chosenTabId = Number($('target-tab').value) || null; };
 $('refresh-tabs').onclick = refreshTabs;
 refreshTabs().catch(() => {});
-$('check-hermes').onclick = () => { checkHermes(); refreshAgentMode(); };
+$('check-hermes').onclick = () => { checkHermes().finally(refreshAgentMode); };
+setTimeout(refreshAgentMode, 1500);
 setInterval(refreshAgentMode, 5000);
 $('run').onclick = runTask;
 $('enable').onclick = enable;

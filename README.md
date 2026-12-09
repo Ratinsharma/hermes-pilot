@@ -26,6 +26,9 @@ Full steps, including Firefox and the Hermes settings, are in [docs/install.md](
 
 ## Agent mode (beta)
 
+![Agent mode: Hermes asks before each step, the person approves, Hermes reads back the result](docs/media/agent-mode-demo.gif)
+
+
 Optional and off by default: Hermes drives the one enabled tab, and you approve every click, typed text, key press and page change. It needs Node.js 22+ and a separate Hermes profile. See [docs/install.md](docs/install.md#agent-mode-beta-optional).
 
 ## How it behaves
@@ -43,7 +46,7 @@ Optional and off by default: Hermes drives the one enabled tab, and you approve 
 - Tested with a live Hermes on local test pages only, not on real websites. Edge and Firefox are not yet tested.
 - Optional native desktop control uses [agent-desktop](https://github.com/vercel-labs/agent-desktop) (not bundled) and an app allowlist.
 
-See [PRIVACY.md](PRIVACY.md) and [docs/policy-and-threat-model.md](docs/policy-and-threat-model.md). Report problems in [issues](https://github.com/Ratinsharma/hermes-pilot/issues).
+See [PRIVACY.md](PRIVACY.md) and [docs/policy-and-threat-model.md](docs/policy-and-threat-model.md), which includes the agent mode attack test. To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md). Report problems in [issues](https://github.com/Ratinsharma/hermes-pilot/issues).
 
 ## Checks
 

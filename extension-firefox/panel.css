@@ -1,10 +1,16 @@
-/* Palette follows the Hermes web dashboard default theme. Flat: spacing and hairlines, no cards. */
+/* Tokens follow the Hermes dashboard default theme (Hermes Teal): background, midground,
+   4/6/10% midground mixes for surfaces, 15% for borders, 0.5rem radius, uppercase section labels.
+   Hermes brand typefaces are not bundled; Hermes itself defaults to system-ui. */
 :root {
   --bg: #041c1c;
-  --raised: #0a2828;
+  --raised: color-mix(in srgb, #ffe6cb 4%, #041c1c);
+  --secondary: color-mix(in srgb, #ffe6cb 6%, #041c1c);
+  --accent: color-mix(in srgb, #ffe6cb 10%, #041c1c);
   --fg: #ffe6cb;
   --muted: rgba(255, 230, 203, 0.7);
-  --line: rgba(255, 230, 203, 0.16);
+  --line: color-mix(in srgb, #ffe6cb 15%, transparent);
+  --success: #4ade80;
+  --destructive: #fb2c36;
   --warm: #ffbd38;
   --radius: 0.5rem;
   color-scheme: dark;
@@ -17,14 +23,14 @@
 body { margin: 0; background: var(--bg); }
 main { padding: 16px 16px 0; max-width: 480px; margin: 0 auto; }
 h1 { font-size: 20px; margin: 0; font-weight: 650; }
-h2 { font-size: 14px; margin: 0; font-weight: 650; }
+h2 { font-size: 11px; margin: 0; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
 p { margin: 6px 0; }
 .sub, .muted, .foot, .note { color: var(--muted); }
 .sub { margin: 4px 0 0; }
 .note { font-size: 12px; }
 .panel { border-top: 1px solid var(--line); padding: 14px 0; }
 .header { padding-bottom: 12px; }
-label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+label { display: block; font-size: 12px; font-weight: 500; margin-bottom: 6px; }
 input, textarea, select {
   width: 100%;
   border: 1px solid var(--line);
@@ -38,7 +44,7 @@ input::placeholder, textarea::placeholder { color: rgba(255, 230, 203, 0.5); }
 :focus-visible { outline: 2px solid var(--warm); outline-offset: 1px; }
 textarea { min-height: 72px; resize: vertical; margin-top: 4px; }
 button {
-  background: var(--raised);
+  background: var(--secondary);
   color: var(--fg);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -48,17 +54,18 @@ button {
   font-weight: 600;
   cursor: pointer;
 }
-button:hover:not(:disabled) { border-color: var(--fg); }
+button:hover:not(:disabled) { background: var(--accent); }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 .primary-btn, #connect, #enable { background: var(--fg); border-color: var(--fg); color: var(--bg); }
-.primary-btn:hover:not(:disabled), #connect:hover, #enable:hover { filter: brightness(0.92); }
-.danger { color: #ffb4a8; border-color: rgba(255, 120, 100, 0.55); background: transparent; }
-.success-btn { color: #a7f3c0; border-color: rgba(134, 239, 172, 0.5); }
+.primary-btn:hover:not(:disabled), #connect:hover, #enable:hover { background: var(--fg); filter: brightness(0.92); }
+.danger { color: #fff; border-color: var(--destructive); background: var(--destructive); }
+.danger:hover:not(:disabled) { background: var(--destructive); filter: brightness(0.9); }
+.success-btn { color: var(--success); border-color: color-mix(in srgb, #4ade80 50%, transparent); }
 .buttons { display: flex; gap: 8px; }
 .buttons button, .buttons select { flex: 1; min-width: 0; }
 .buttons select { margin-top: 8px; }
 .pill { border: 1px solid var(--line); border-radius: 50px; padding: 1px 10px; font-size: 11px; color: var(--muted); }
-.pill.success { color: #a7f3c0; border-color: rgba(134, 239, 172, 0.45); }
+.pill.success { color: var(--success); border-color: color-mix(in srgb, #4ade80 45%, transparent); }
 .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .setting-row label { margin-bottom: 0; flex-shrink: 0; }
@@ -84,7 +91,7 @@ pre {
 .plan-card { margin-top: 10px; }
 .beats { margin: 8px 0 0; padding-left: 18px; }
 .beats li { margin: 4px 0; }
-.beats li.done { color: #a7f3c0; }
+.beats li.done { color: var(--success); }
 .plan-step { font-size: 12px; margin: 4px 0; padding: 2px 8px; border-left: 2px solid var(--line); word-break: break-word; }
 .plan-step.sensitive { border-left-color: var(--warm); }
 details { font-size: 12px; color: var(--muted); word-break: break-all; }
